@@ -17,8 +17,20 @@ _SMALL_PRIMES = _primes_upto(10000)
 # of a number at once, in C, instead of 1229 Python trial divisions.
 _PRIMORIAL = prod(_SMALL_PRIMES)
 
-# Deterministic Miller-Rabin bases for every integer below 2**64.
+# Deterministic Miller-Rabin bases: the seven magic bases cover every
+# integer below 2**64, and smaller inputs need only the first few
+# prime bases (thresholds are the standard deterministic ones).
 _MR_BASES = (2, 325, 9375, 28178, 450775, 9780504, 1795265022)
+_MR_SMALL = (
+    (2047, (2,)),
+    (1373653, (2, 3)),
+    (9080191, (31, 73)),
+    (25326001, (2, 3, 5)),
+    (3215031751, (2, 3, 5, 7)),
+    (4759123141, (2, 7, 61)),
+    (1152302898747, (2, 3, 5, 7, 11)),
+    (341550071728321, (2, 3, 5, 7, 11, 13, 17)),
+)
 
 
 def _is_prime(n):
@@ -30,7 +42,12 @@ def _is_prime(n):
     d = n - 1
     s = (d & -d).bit_length() - 1
     d >>= s
-    for a in _MR_BASES:
+    bases = _MR_BASES
+    for limit, small_bases in _MR_SMALL:
+        if n < limit:
+            bases = small_bases
+            break
+    for a in bases:
         a %= n
         if a == 0:
             continue
@@ -122,7 +139,10 @@ def _pollard_rho(n):
 def _push_piece(owner, piece, chunks, results):
     if piece == 1:
         return
-    if _is_prime(piece):
+    # Every piece descends from a number whose prime factors up to
+    # 10000 were stripped, so a piece up to 10000**2 cannot be
+    # composite: it would need a factor at most its square root.
+    if piece <= 100000000 or _is_prime(piece):
         results[owner].append(piece)
         return
     root = isqrt(piece)
